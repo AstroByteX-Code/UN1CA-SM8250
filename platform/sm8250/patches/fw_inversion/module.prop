@@ -1,0 +1,6 @@
+id=fw_inversion
+name=Colour inversion through mDNIe (I-07, 9008 on One UI 9)
+version=v1
+versionCode=1
+author=MinsOS
+description=On the kona A13 SDM stack the DPU colour-matrix path loses its translation term, so Accessibility colour inversion turns the screen black (I-07, T970). The S20+ ships the byte-identical libsdm-color.so, and the tablets' fix (services.jar 9008, route inversion to SemMdnieManager.setmDNIeNegative) SKIPped on One UI 9 because its third hunk no longer matches. This is 9008 re-derived on the S918B ColorDisplayService, keeping the matrix only on a panel without the mDNIe accessibility node.

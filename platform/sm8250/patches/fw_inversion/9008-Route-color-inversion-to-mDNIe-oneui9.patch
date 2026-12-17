@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000009008 Mon Sep 17 00:00:00 2001
+From: MinsOS <minsos@local>
+Date: Sun, 4 Oct 2026 23:00:00 +0900
+Subject: [PATCH] Route colour inversion to mDNIe (One UI 9, y2q)
+
+The 8.5 route (settings mod 9008-oneui85, 086755d/23b0ce7) re-derived on the S918B
+ColorDisplayService. Hunks 1-2 are the 8.5 ones (helper, .locals 5, Context in v4).
+Hunk 3 is new: One UI 9 tests getIntForUser(...) == 1 where 8.5 tested a boolean.
+The getIntForUser default register v2 (0) becomes the "inverted" flag, the DPU
+matrix is set to null, and mDNIe negative follows the flag. The matrix is kept
+only when /sys/class/mdnie/mdnie/accessibility is missing (I-07 09-30: panels
+without the node would otherwise not invert at all).
+---
+--- a/smali/com/android/server/display/color/ColorDisplayService.smali
++++ b/smali/com/android/server/display/color/ColorDisplayService.smali
+@@ -2124,8 +2124,39 @@
+     return-void
+ .end method
+ 
++.method public static minsosSetMdnieNegative(Landroid/content/Context;Z)V
++    .registers 5
++
++    :try_start_0
++    const-string/jumbo v0, "mDNIe"
++
++    invoke-virtual {p0, v0}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
++
++    move-result-object v0
++
++    check-cast v0, Lcom/samsung/android/hardware/display/SemMdnieManager;
++
++    invoke-virtual {v0, p1}, Lcom/samsung/android/hardware/display/SemMdnieManager;->setmDNIeNegative(Z)Z
++    :try_end_0
++    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
++
++    goto :goto_0
++
++    :catch_0
++    move-exception v0
++
++    const-string v1, "ColorDisplayService"
++
++    const-string v2, "MinsOS: setmDNIeNegative failed"
++
++    invoke-static {v1, v2, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
++
++    :goto_0
++    return-void
++.end method
++
+ .method public final onAccessibilityInversionChanged()V
+-    .locals 4
++    .locals 5
+ 
+     iget v0, p0, Lcom/android/server/display/color/ColorDisplayService;->mCurrentUser:I
+ 
+@@ -2146,9 +2177,9 @@
+ 
+     invoke-virtual {p0}, Lcom/android/server/SystemService;->getContext()Landroid/content/Context;
+ 
+-    move-result-object v1
++    move-result-object v4
+ 
+-    invoke-virtual {v1}, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
++    invoke-virtual {v4}, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
+ 
+     move-result-object v1
+ 
+@@ -2166,18 +2197,34 @@
+ 
+     if-ne p0, v1, :cond_1
+ 
+-    sget-object p0, Lcom/android/server/display/color/ColorDisplayService;->MATRIX_INVERT_COLOR:[F
+-
+-    goto :goto_0
++    const/4 v2, 0x1
+ 
+     :cond_1
+     const/4 p0, 0x0
+ 
+-    :goto_0
++    if-eqz v2, :cond_2
++
++    new-instance v1, Ljava/io/File;
++
++    const-string v3, "/sys/class/mdnie/mdnie/accessibility"
++
++    invoke-direct {v1, v3}, Ljava/io/File;-><init>(Ljava/lang/String;)V
++
++    invoke-virtual {v1}, Ljava/io/File;->exists()Z
++
++    move-result v1
++
++    if-nez v1, :cond_2
++
++    sget-object p0, Lcom/android/server/display/color/ColorDisplayService;->MATRIX_INVERT_COLOR:[F
++
++    :cond_2
+     const/16 v1, 0x12c
+ 
+     invoke-virtual {v0, v1, p0}, Lcom/android/server/display/color/DisplayTransformManager;->setColorMatrix(I[F)V
+ 
++    invoke-static {v4, v2}, Lcom/android/server/display/color/ColorDisplayService;->minsosSetMdnieNegative(Landroid/content/Context;Z)V
++
+     return-void
+ .end method
+ 
