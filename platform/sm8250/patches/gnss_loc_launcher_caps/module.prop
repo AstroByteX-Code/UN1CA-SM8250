@@ -1,0 +1,4 @@
+id=gnss_loc_launcher_caps
+name=loc_launcher may set the groups izat.conf gives xtra-daemon
+author=MinsOS
+description=The SM8250 One UI 5 vendors start loc_launcher as user gps without SETUID/SETGID, so setgroups() for xtra-daemon (inet gps system) fails, xtra-daemon cannot reach the HAL socket and never learns the network is up: XTRA assistance never downloads (I-210). Adds the capabilities the One UI 9 donor's own loc-launcher.rc carries.
