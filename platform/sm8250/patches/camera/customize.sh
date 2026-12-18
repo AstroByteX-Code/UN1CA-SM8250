@@ -122,6 +122,28 @@ if [ -f "$WORK_DIR/system/system/lib64/libstagefright.so" ]; then
 fi
 LOG_STEP_OUT
 
+LOG_STEP_IN "- Enabling HDR10+ recording support"
+
+# S20 vendor GraphicBufferSource: enable Vicom analyzer for recording modes 10 and 25
+# Applies to G981N / G986N / G988N (32-bit vendor library)
+if [ -f "$WORK_DIR/vendor/lib/libstagefright_bufferqueue_helper_vendor.so" ]; then
+    if xxd -p -c 0 "$WORK_DIR/vendor/lib/libstagefright_bufferqueue_helper_vendor.so" | grep -q "c869012807d188690c4640b10a2802d14ff0020905e00020"; then
+        HEX_PATCH "$WORK_DIR/vendor/lib/libstagefright_bufferqueue_helper_vendor.so" \
+            "c869012807d188690c4640b10a2802d14ff0020905e00020" \
+            "0c4688690a2818bf192801d003e000bf4ff0020905e00020"
+    fi
+fi
+
+# ACodec: bypass HDR10+ HEVC recording abort
+if [ -f "$WORK_DIR/system/system/lib64/libstagefright.so" ]; then
+    if xxd -p -c 0 "$WORK_DIR/system/system/lib64/libstagefright.so" | grep -q "e00319aa083d44f9010140f9f0f5059440470034e8af40b91f090071204700547a9a40f9"; then
+        HEX_PATCH "$WORK_DIR/system/system/lib64/libstagefright.so" \
+            "e00319aa083d44f9010140f9f0f5059440470034e8af40b91f090071204700547a9a40f9" \
+            "e00319aa083d44f9010140f9f0f505941f2003d5e8af40b91f090071204700547a9a40f9"
+    fi
+fi
+LOG_STEP_OUT
+
 # Vendor bufferqueue helper: patch backward-in-time timestamp check
 if [ -f "$WORK_DIR/vendor/lib/libstagefright_bufferqueue_helper_vendor.so" ] && \
         xxd -p -c 0 "$WORK_DIR/vendor/lib/libstagefright_bufferqueue_helper_vendor.so" | grep -q "d7e94601401b71eb060006da"; then
@@ -129,7 +151,4 @@ if [ -f "$WORK_DIR/vendor/lib/libstagefright_bufferqueue_helper_vendor.so" ] && 
     HEX_PATCH "$WORK_DIR/vendor/lib/libstagefright_bufferqueue_helper_vendor.so" \
         "d7e94601401b71eb060006da" \
         "d7e94601401b71eb060000bf"
-    LOG_STEP_OUT
 fi
-
-
