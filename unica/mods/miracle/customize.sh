@@ -116,15 +116,143 @@ fi
 
 LOG_STEP_OUT
 
-# Set AI Version to 20261
-SET_FLOATING_FEATURE_CONFIG \
-    "SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION" \
-    "20261"
+# Set AI Version to 20263
+SET_FLOATING_FEATURE_CONFIG "SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION" "20263"
+SET_FLOATING_FEATURE_CONFIG "SEC_FLOATING_FEATURE_GENAI_CONFIG_LLM_VERSION" "0.81"
+SET_FLOATING_FEATURE_CONFIG "SEC_FLOATING_FEATURE_GENAI_SUPPORT_OFFLINE_LANGUAGEMODEL" "TRUE"
 
-ADD_TO_WORK_DIR "m2qxxx" "system" \
+# Galaxy AI Photo Editor
+LOG_STEP_IN "- Adding Galaxy AI Photo Editor"
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/priv-app/PhotoEditor_AIFull/PhotoEditor_AIFull.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/priv-app/PhotoRemasterService/PhotoRemasterService.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
     "system/app/SketchBook/SketchBook.apk" \
     0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/permissions/privapp-permissions-com.samsung.android.photoremasterservice.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/permissions/privapp-permissions-com.sec.android.mimage.photoretouching.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/sysconfig/preinstalled-packages-com.samsung.android.photoremasterservice.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/sysconfig/preinstalled-packages-com.sec.android.mimage.photoretouching.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+LOG_STEP_OUT
+
+# Samsung Gallery
+LOG_STEP_IN "- Adding Samsung Gallery"
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/priv-app/SamsungGallery2018/SamsungGallery2018.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/priv-app/MediaSearch/MediaSearch.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/priv-app/VideoScan/VideoScan.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/default-permissions/default-permissions-com.samsung.mediasearch.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/default-permissions/default-permissions-com.samsung.videoscan.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/permissions/privapp-permissions-com.samsung.mediasearch.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/permissions/privapp-permissions-com.samsung.videoscan.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/permissions/privapp-permissions-com.sec.android.gallery3d.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/sysconfig/preinstalled-packages-com.samsung.mediasearch.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/sysconfig/preinstalled-packages-com.sec.android.gallery3d.xml" \
+    0 0 644 "u:object_r:system_file:s0"
     
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/app/VideoEditorLite_Dream_N/VideoEditorLite_Dream_N.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+    
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/lib64/libauto-reframing-arm64-v8a.so" \
+    0 0 644 "u:object_r:system_lib_file:s0"       
+    
+LOG_STEP_OUT
+
+
+# Samsung Live Effects
+LOG_STEP_IN "- Adding Samsung Live Effects"
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/priv-app/LiveEffectService/LiveEffectService.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/permissions/privapp-permissions-com.samsung.android.liveeffectservice.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+LOG_STEP_OUT        
+
+# Samsung AI Core
+LOG_STEP_IN "- Adding Samsung AI Core"
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/priv-app/SamsungAiCore/SamsungAiCore.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/priv-app/AIOSKernelService/AIOSKernelService.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/priv-app/SamsungCoreServices/SamsungCoreServices.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/permissions/privapp-permissions-com.samsung.android.aicore.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/permissions/privapp-permissions-com.samsung.android.aioskernelservice.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/etc/sysconfig/preinstalled-packages-com.samsung.android.aicore.xml" \
+    0 0 644 "u:object_r:system_file:s0"
+
+LOG_STEP_OUT
+  
+# Samsung Keyboard
+LOG_STEP_IN "- Adding Samsung Keyboard"
+ADD_TO_WORK_DIR "m3qksx" "system" \
+    "system/app/HoneyBoard/HoneyBoard.apk" \
+    0 0 644 "u:object_r:system_file:s0"
+
+LOG_STEP_OUT    
     
 # Media Context Analyzer
 LOG_STEP_IN "- Adding Media Context Analyzer feature"
