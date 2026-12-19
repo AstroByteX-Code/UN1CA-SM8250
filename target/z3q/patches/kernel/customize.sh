@@ -1,6 +1,6 @@
-KERNEL_REPO="https://github.com/AstroByteX-Code/not_samsung.sm8250-4.19/releases/download/Not-z3q-20261027-200917"
+KERNEL_REPO="https://github.com/AstroByteX-Code/FusionX_kernel_samsung_sm8250/releases/download/FusionX-kernel-z3q-20261217-351713"
 
-LOG_STEP_IN "- Downloading Not kernel"
+LOG_STEP_IN "- Downloading FusionX kernel"
 if [ -f "$WORK_DIR/kernel/boot.img" ]; then
     rm -f "$WORK_DIR/kernel/boot.img"
 fi
