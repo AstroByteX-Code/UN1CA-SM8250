@@ -166,6 +166,11 @@ if [[ "$(GET_PROP "ro.hwui.use_vulkan")" != "true" ]]; then
     SET_PROP "system" "persist.sys.unica.vulkan" "false"
 fi
 
+# Apply platform additions after the common Settings page has been installed.
+if [ -f "$SRC_DIR/platform/$TARGET_PLATFORM/mods/settings/customize.sh" ]; then
+    source "$SRC_DIR/platform/$TARGET_PLATFORM/mods/settings/customize.sh" || return 1
+fi
+
 unset PATCH_INST CONTENT SECSETTINGS_APK SOFTWARE_UPDATE_UTILS
 unset ONEUI_VERSION_CONTROLLER MODEL_NAME_GETTER SEARCH_INDEXABLE_RESOURCES SEARCH_FEATURE_PROVIDER
 unset TOP_LEVEL_KEYS_COLLECTOR

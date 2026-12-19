@@ -1,0 +1,28 @@
+# Ported from MinsOS b7c793d8: root half of Settings > UN1CA Settings > Create problem report, and a copy of each boot's
+# first ten minutes of logs. See /system/bin/minsos_reportlog.
+#   - oneshot, disabled, every exit 0
+#   - seclabel is load-bearing; the program is /system/bin/sh (shell_exec is the domain's entrypoint,
+#     not the system_file script - see customize.sh)
+#   - groups instead of dac_override: misc for /data/misc, the three external-storage groups for Android/
+#   - the report token is passed as an argument (init expands it at start) and read again with getprop
+service minsos_reportlog_boot /system/bin/sh /system/bin/minsos_reportlog boot
+    class late_start
+    user root
+    group root log misc media_rw ext_data_rw ext_obb_rw
+    oneshot
+    disabled
+    seclabel u:r:minsos_reportlog:s0
+
+service minsos_reportlog /system/bin/sh /system/bin/minsos_reportlog report ${sys.minsos.report}
+    class late_start
+    user root
+    group root log misc media_rw ext_data_rw ext_obb_rw
+    oneshot
+    disabled
+    seclabel u:r:minsos_reportlog:s0
+
+on property:sys.boot_completed=1
+    start minsos_reportlog_boot
+
+on property:sys.minsos.report=*
+    start minsos_reportlog

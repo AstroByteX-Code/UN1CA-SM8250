@@ -1,0 +1,6 @@
+id=problem_report_root
+name=Problem report root helper
+version=v1
+versionCode=1
+author=GoRhanHee, MinsOS
+description=Lets Create problem report include what Settings cannot read itself: the kernel log, the root folder and its modules, the system and vendor mount lines, and who owns each app's Android/data, obb and media entries. Also keeps the first ten minutes of logcat and kernel log of this boot and the previous one, so a problem that a reboot clears is still in the next report.

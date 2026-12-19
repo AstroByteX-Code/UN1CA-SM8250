@@ -1,0 +1,121 @@
+#!/system/bin/sh
+# Ported from MinsOS b7c793d8: the root half of Settings > UN1CA Settings > Create problem report, and a copy of each boot's
+# first ten minutes of logs.
+#
+# WHY (11-27, owner: "testers keep being asked for logs - can the report not take everything at once?").
+# Settings makes the report as system_app, which may not read the kernel log, /data/adb or another app's
+# folders, and logcat only reaches back as far as its ring buffer:
+#   - I-173 (S20 Ultra SM-G9880): rild never started; the reason was only in dmesg ("cannot execv ...
+#     Permission denied"), so the tester had to send a second, KernelSU-made report.
+#   - I-191 (MLBB, Tab S7+ beta3): the game got EACCES in its own Android/data folder; the report could
+#     not show who owns those files, and the boot-time fix's log lines had already scrolled out of logcat.
+#   - I-181 (Tab S7 lock screen): the failing boot's logs were gone after the reboot that fixed it.
+# This service runs as root in its own domain (minsos_reportlog, see customize.sh) and writes to
+# /data/misc/minsos_report, which Settings may read. Settings scrubs every line (reports/Scrub) before any
+# of it goes into the zip; nothing here leaves the device by itself.
+#
+#   boot            after sys.boot_completed: the last boot's copies become prev_boot_*, then this boot's
+#                   logcat (all buffers) and kernel log are saved 30 s in and every 2 min until 10 min.
+#   report <token>  Settings set sys.minsos.report=<token>: now/ gets the kernel log, the root folder
+#                   (/data/adb) and its modules, the system/vendor mount lines and who owns each app's
+#                   Android/data, obb and media entries. now/done holds <token> and is written last.
+#
+# init starts it with cwd / (rootfs), which this domain may not read: work from $D, never from ".".
+# ponytail: one fixed copy per boot (this one and the previous one). Keep more boots if reports show a
+# problem that needs three reboots to tell apart.
+D=${MINSOS_REPORT_DIR:-/data/misc/minsos_report}
+ADB=${MINSOS_REPORT_ADB:-/data/adb}
+AND=${MINSOS_REPORT_ANDROID:-/data/media/0/Android}
+FIRST=${MINSOS_REPORT_FIRST:-30}
+STEP=${MINSOS_REPORT_STEP:-120}
+ROUNDS=${MINSOS_REPORT_ROUNDS:-5}
+CAP=8000000  # bytes per saved log (unmeasured how much ten minutes make; the cap keeps the report postable)
+TAG=MinsOS-ReportLog
+umask 022
+say() { log -t "$TAG" "$@" 2>/dev/null; }
+mkdir -p "$D" 2>/dev/null
+cd "$D" 2>/dev/null || { say "cannot enter $D"; exit 0; }
+
+# <prefix>: <prefix>_logcat.txt and <prefix>_kernel.txt, each replaced whole so a reader never sees half.
+save_logs() {
+    logcat -d -b all -v threadtime 2>&1 | head -c $CAP > "$1_logcat.part" && mv -f "$1_logcat.part" "$1_logcat.txt"
+    dmesg 2>&1 | head -c $CAP > "$1_kernel.part" && mv -f "$1_kernel.part" "$1_kernel.txt"
+}
+
+# The root folder: which root manager is there and every module with its state.
+root_dir() {
+    echo "== $ADB"
+    ls -A "$ADB" 2>&1
+    for m in "$ADB"/modules/*/; do
+        [ -d "$m" ] || continue
+        id=${m%/}; id=${id##*/}
+        ver=$(grep -m1 '^version=' "$m/module.prop" 2>/dev/null | cut -d= -f2-)
+        name=$(grep -m1 '^name=' "$m/module.prop" 2>/dev/null | cut -d= -f2-)
+        st=""
+        for f in disable remove update skip_mount; do [ -e "$m$f" ] && st="$st $f"; done
+        echo "module $id | $ver | $name |${st:- enabled}"
+    done
+}
+
+# Android/<area>/<package>: the package folder's owner:group mode, how many entries under it differ from
+# what the app needs, and the first three of them (owner:group mode, at most three levels deep).
+# data and obb: owner = the package folder's owner, group ext_data_rw (1078) / ext_obb_rw (1079).
+# media: group media_rw (1023) only, MediaProvider writes it (I-188).
+storage() {
+    for A in data:1078 obb:1079 media:1023; do
+        G=${A#*:}; A=${A%:*}
+        if ! cd "$AND/$A" 2>/dev/null; then echo "== Android/$A: cannot enter"; continue; fi
+        echo "== Android/$A (package owner:group mode, entries that differ, first three)"
+        for P in */; do
+            P=${P%/}
+            [ -d "$P" ] || continue
+            o=$(stat -c '%u:%g %a' "$P" 2>/dev/null); u=${o%%:*}
+            if [ "$A" = media ]; then
+                n=$(find "$P" ! -group "$G" 2>/dev/null | wc -l)
+                first=$(find "$P" -maxdepth 3 ! -group "$G" 2>/dev/null | head -3)
+            else
+                n=$(find "$P" \( ! -user "$u" -o ! -group "$G" \) 2>/dev/null | wc -l)
+                first=$(find "$P" -maxdepth 3 \( ! -user "$u" -o ! -group "$G" \) 2>/dev/null | head -3)
+            fi
+            echo "$P $o differ=$n"
+            [ -n "$first" ] && echo "$first" | while read -r e; do echo "    $(stat -c '%u:%g %a' "$e" 2>/dev/null) $(echo "$e" | cut -c1-120)"; done
+        done
+    done
+    cd "$D" 2>/dev/null || return 0
+}
+
+case "$1" in
+    boot)
+        for f in logcat kernel; do
+            [ -f "boot_$f.txt" ] && mv -f "boot_$f.txt" "prev_boot_$f.txt"
+        done
+        sleep "$FIRST"
+        save_logs boot
+        i=0
+        while [ "$i" -lt "$ROUNDS" ]; do
+            sleep "$STEP"
+            save_logs boot
+            i=$((i + 1))
+        done
+        say "boot logs saved in $D"
+        ;;
+    report)
+        T=$2
+        case "$T" in ''|'$'*) T=$(getprop sys.minsos.report) ;; esac
+        [ -n "$T" ] || exit 0
+        rm -rf now.part
+        mkdir now.part || { say "cannot make $D/now.part"; exit 0; }
+        dmesg > now.part/kernel.txt 2>&1
+        root_dir > now.part/root.txt 2>&1
+        grep -E ' /(system|vendor|product|odm|system_ext|apex)(/[^ ]*)? ' /proc/self/mountinfo > now.part/mounts.txt 2>&1
+        storage > now.part/storage.txt 2>&1
+        echo "$T" > now.part/done
+        rm -rf now
+        mv now.part now
+        say "report $T written to $D/now"
+        ;;
+    *)
+        echo "usage: $0 boot | report <token>" >&2
+        ;;
+esac
+exit 0
