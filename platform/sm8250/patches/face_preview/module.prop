@@ -1,0 +1,4 @@
+id=face_preview
+name=Face registration preview for the HIDL face HAL
+author=local
+description=The HIDL face HAL of the S20 Series does not draw into the preview surface; it hands every frame to system_server, which passes it on through FaceManager.EnrollmentCallback.onImageProcessed (NV21 in a memory file). BiometricSetting of the source firmware does not override that method, so the registration preview stayed black. The registration screen gets the method and draws the frames itself, as the app of the stock firmware did.
