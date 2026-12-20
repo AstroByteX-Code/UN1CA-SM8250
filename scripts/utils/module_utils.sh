@@ -200,19 +200,42 @@ HEX_PATCH()
     FROM="$(tr "[:upper:]" "[:lower:]" <<< "$FROM")"
     TO="$(tr "[:upper:]" "[:lower:]" <<< "$TO")"
 
-    if ! xxd -p -c 0 "$FILE" | grep -q "$FROM"; then
-        LOGE "No \"$FROM\" match in ${FILE//$WORK_DIR/}"
-        return 1
-    fi
-
     if [[ "$(echo -n "$FROM" | wc -c)" != "$(echo -n "$TO" | wc -c)" ]]; then
         LOGE "Byte strings length must be equal"
         return 1
     fi
 
-    LOG "- Patching \"$FROM\" to \"$TO\" in ${FILE//$WORK_DIR/}"
-    xxd -p -c 0 "$FILE" | sed "s/$FROM/$TO/" | xxd -r -p > "$FILE.tmp"
-    mv "$FILE.tmp" "$FILE"
+    local PATCH_OFFSET
+    if ! PATCH_OFFSET="$(python3 - "$FILE" "$FROM" "$TO" <<'PY'
+import mmap
+import os
+import sys
+
+file_path, from_hex, to_hex = sys.argv[1:]
+from_bytes = bytes.fromhex(from_hex)
+to_bytes = bytes.fromhex(to_hex)
+
+try:
+    with open(file_path, "r+b") as patch_file:
+        if os.fstat(patch_file.fileno()).st_size == 0:
+            sys.exit(1)
+        with mmap.mmap(patch_file.fileno(), 0, access=mmap.ACCESS_WRITE) as mapped_file:
+            offset = mapped_file.find(from_bytes)
+            if offset < 0:
+                sys.exit(1)
+            mapped_file[offset:offset + len(from_bytes)] = to_bytes
+            mapped_file.flush()
+    print(offset)
+except (OSError, ValueError) as error:
+    print(f"HEX_PATCH: {error}", file=sys.stderr)
+    sys.exit(1)
+PY
+)"; then
+        LOGE "No \"$FROM\" match or patch failure in ${FILE//$WORK_DIR/}"
+        return 1
+    fi
+
+    LOG "- Patching \"$FROM\" to \"$TO\" at byte offset $PATCH_OFFSET in ${FILE//$WORK_DIR/}"
 
     return 0
 }
