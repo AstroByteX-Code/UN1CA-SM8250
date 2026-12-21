@@ -1,0 +1,111 @@
+{
+  "resolutions": {
+    "2944x1324": {
+      "id": 30001,
+      "ratio": "RATIO_20x9"
+    },
+    "2944x1656": {
+      "id": 30002,
+      "ratio": "RATIO_16x9"
+    },
+    "3648x1640": {
+      "id": 30003,
+      "ratio": "RATIO_20x9"
+    },
+    "4000x2256": {
+      "id": 30004,
+      "ratio": "RATIO_16x9"
+    },
+    "4032x1728": {
+      "id": 30005,
+      "ratio": "RATIO_21x9"
+    },
+    "5264x3948": {
+      "id": 30006,
+      "ratio": "RATIO_4x3"
+    },
+    "6528x4896": {
+      "id": 30007,
+      "ratio": "RATIO_4x3",
+      "high_resolution_like": "7296x5472"
+    }
+  },
+  "old_resolution_ids": {
+    "1088x1088": 60,
+    "1280x720": 14,
+    "1440x1080": 31,
+    "1440x1440": 52,
+    "1920x1080": 13,
+    "1920x1080_24fps": 227,
+    "1920x1080_60fps": 42,
+    "1920x1440": 53,
+    "1920x824": 233,
+    "1920x824_24fps": 234,
+    "1920x824_60fps": 235,
+    "2208x2208": 201,
+    "2400x1080": 113,
+    "2736x2736": 86,
+    "2944x1324": 203,
+    "2944x1656": 200,
+    "2992x2992": 174,
+    "3024x3024": 67,
+    "3648x1640": 198,
+    "3648x2052": 84,
+    "3648x2736": 85,
+    "3840x1644": 231,
+    "3840x1644_24fps": 230,
+    "3840x1644_60fps": 232,
+    "3840x2160": 40,
+    "3840x2160_24fps": 226,
+    "3840x2160_60fps": 83,
+    "4000x1716": 259,
+    "4000x1800": 189,
+    "4000x2256": 196,
+    "4000x3000": 175,
+    "4032x1728": 245,
+    "4032x1816": 112,
+    "4032x2268": 65,
+    "4032x3024": 64,
+    "5264x3948": 126,
+    "6528x4896": 114
+  },
+  "old_resolution_fallbacks": {
+    "2944x1324": "4032x1816",
+    "2944x1656": "4032x2268",
+    "3648x1640": "4032x1816",
+    "4000x2256": "4032x2268",
+    "4032x1728": "4000x1716",
+    "5264x3948": "4032x3024"
+  },
+  "node_aliases": {
+    "mfhdr.arcsoft.v4": "mfhdr.arcsoft.v3",
+    "llhdr.arcsoft.v4": "llhdr.arcsoft.v3"
+  },
+  "ignored_vendor_libs": {
+    "human_segmentation.samsung.v2": "only read by version 16, and not used for taking pictures there",
+    "image_codec.samsung.v1": "image_codec.samsung.v2 is in the list as well"
+  },
+  "vendor_libs_of_other_apps": [
+    "face_landmark",
+    "facial_attribute",
+    "human_tracking"
+  ],
+  "unused_natives": {
+    "EnhancePortrait": "WideDC bokeh modes only: selfie_correction v2 and SEC_FLOATING_FEATURE_CAMERA_CONFIG_WIDE_DISTORTION_CORRECTION[7] > 0; the S20 FE has v1 and 0",
+    "EnhancePortraitLightMap": "same as EnhancePortrait"
+  },
+  "unused_engine_functions": {
+    "UltraWideDistortionCorrection.camera.samsung": {
+      "ARC_PDC_SET_InitMode": "The r8q engine does not export this dynamically resolved setup function; the S20 FE's stock wrapper uses the same optional entry point."
+    }
+  },
+  "motion_photo_checked": [
+    "SUM 4.1.12 / MotionPhoto 6.0.18"
+  ],
+  "framework_gaps": {
+    "Landroid/media/MediaRecorder;->semSetImmersiveAudioEnabled(Z)V": "drop",
+    "Lcom/samsung/android/camera/mic/SemMultiMicManager;->setFoaEnabled(Z)V": "drop",
+    "Lcom/samsung/android/motionphoto/core/NMediaBuffer;->getTypedData(Ljava/lang/Class;)Ljava/lang/Object;": "typedData",
+    "Lcom/samsung/android/motionphoto/core/NMediaBuffer;->isValid()Z": "isValid"
+  }
+}

@@ -5,6 +5,8 @@
     <string name="unica_allow_downgrade_title">Allow application downgrade</string>
     <string name="unica_allow_sdkbypass_title">Disable low target SDK block</string>
     <string name="unica_asks_title">Disable ASKS</string>
+    <string name="unica_camera_hdr_always_summary">Merge several exposures in every photo, like the stock “Always apply” option. When off, the camera decides for each scene.</string>
+    <string name="unica_camera_hdr_always_title">Always apply photo HDR</string>
     <string name="unica_boot_sound_title">Play boot sound effect</string>
     <string name="unica_device_name_title">Device name</string>
     <string name="unica_dialog_reboot_msg">To apply the changes, a restart is required.</string>

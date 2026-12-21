@@ -1,0 +1,608 @@
+.class public final Lcom/sec/android/app/camera/raito/DeviceCompat;
+.super Ljava/lang/Object;
+
+# S20 FE behaviour that Samsung Camera 17 no longer has. adapt.py fills in the names between @ signs, which
+# differ in every release, and inserts the calls. See the docstring of each step there for the reasons.
+
+
+# Icons for the 32 MP front picture size, in the quick setting list and in its indicator row.
+.method public static registerIcons()V
+    .locals 2
+
+    sget-object v0, @ICON_MAP@
+
+    const v1, @ICON@
+
+    invoke-static {v0, v1}, @HELPER@->registerIcon(Ljava/util/Map;I)V
+
+    sget-object v0, @ICON_INDICATOR_MAP@
+
+    const v1, @ICON_INDICATOR@
+
+    invoke-static {v0, v1}, @HELPER@->registerIcon(Ljava/util/Map;I)V
+
+    return-void
+.end method
+
+# map.put(RESOLUTION_6528X4896, Arrays.asList(drawable, 32))
+.method private static registerIcon(Ljava/util/Map;I)V
+    .locals 4
+
+    const/4 v0, 0x2
+
+    new-array v0, v0, [Ljava/lang/Integer;
+
+    invoke-static {p1}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v1
+
+    const/4 v2, 0x0
+
+    aput-object v1, v0, v2
+
+    const/16 v1, 0x20
+
+    invoke-static {v1}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v1
+
+    const/4 v2, 0x1
+
+    aput-object v1, v0, v2
+
+    invoke-static {v0}, Ljava/util/Arrays;->asList([Ljava/lang/Object;)Ljava/util/List;
+
+    move-result-object v0
+
+    sget-object v1, @RES@->RESOLUTION_6528X4896:@RES@
+
+    invoke-interface {p0, v1, v0}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    return-void
+.end method
+
+
+# The front 10M/32M button changes the size only at 3:4 (ratio 0); keep it while 32M is selected (size != 0).
+.method public static frontSizeMatters(@SETTINGS@)Z
+    .locals 2
+
+    const/4 v1, 0x1
+
+    sget-object v0, @KEY@->FRONT_CAMERA_PICTURE_RATIO:@KEY@
+
+    invoke-virtual {p0, v0}, @SETTINGS@->@GET@(@KEY@)I
+
+    move-result v0
+
+    if-eqz v0, :yes
+
+    sget-object v0, @KEY@->FRONT_CAMERA_PICTURE_SIZE:@KEY@
+
+    invoke-virtual {p0, v0}, @SETTINGS@->@GET@(@KEY@)I
+
+    move-result v0
+
+    if-nez v0, :yes
+
+    const/4 v1, 0x0
+
+    :yes
+    return v1
+.end method
+
+
+# The back picture size button (12M <> high resolution mode), or null if the main camera has no such mode.
+.method public static backPictureSizeButton()@MENU@
+    .locals 1
+
+    sget-object v0, @BOOL_FEATURE@->SUPPORT_BACK_HIGH_RESOLUTION:@BOOL_FEATURE@
+
+    invoke-static {v0}, @BOOL_FEATURE_ON@
+
+    move-result v0
+
+    if-eqz v0, :none
+
+    sget-object v0, @MENU@->BACK_CAMERA_PICTURE_SIZE_TOGGLE_MENU:@MENU@
+
+    return-object v0
+
+    :none
+    const/4 v0, 0x0
+
+    return-object v0
+.end method
+
+
+# HDR value of the app: 0 off, 1 auto, 2 always. Auto becomes always when the user asked for it.
+.method public static photoHdr(I)I
+    .locals 3
+
+    const/4 v0, 0x1
+
+    if-ne p0, v0, :end
+
+    invoke-static {}, Landroid/app/ActivityThread;->currentApplication()Landroid/app/Application;
+
+    move-result-object v0
+
+    if-eqz v0, :end
+
+    invoke-virtual {v0}, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
+
+    move-result-object v0
+
+    const-string v1, "unica_camera_hdr_always"
+
+    const/4 v2, 0x0
+
+    invoke-static {v0, v1, v2}, Landroid/provider/Settings$Global;->getInt(Landroid/content/ContentResolver;Ljava/lang/String;I)I
+
+    move-result v0
+
+    if-eqz v0, :end
+
+    const/4 p0, 0x2
+
+    :end
+    return p0
+.end method
+
+
+# connection.secondPicture = (ultra wide size of the same aspect ratio, ultra wide camera id)
+# if the camera asks for a second picture stream (available feature 20, SECOND_PICTURE_CONFIG).
+.method public static secondPicture(@CONNECTION@Ljava/lang/Object;)V
+    .locals 5
+
+    iget-object v0, p0, @CONNECTION@->@FIRST_FIELD@:Landroid/util/Size;
+
+    if-eqz v0, :end
+
+    instance-of v1, p1, @CAPABILITY@
+
+    if-eqz v1, :end
+
+    check-cast p1, @CAPABILITY@
+
+    iget-object v1, p1, @CAPABILITY@->@CAMCAP_FIELD@:Lcom/samsung/android/camera/core2/CamCapability;
+
+    if-eqz v1, :end
+
+    iget-object v1, v1, Lcom/samsung/android/camera/core2/CamCapability;->@FEATURE_FIELD@:Lcom/samsung/android/camera/core2/local/capability/FeatureCapability;
+
+    @FEATURE_IDS_LOAD@
+
+    if-eqz v1, :end
+
+    array-length v2, v1
+
+    :next
+    add-int/lit8 v2, v2, -0x1
+
+    if-ltz v2, :end
+
+    aget v3, v1, v2
+
+    const/16 v4, 0x14
+
+    if-ne v3, v4, :next
+
+    invoke-static {v0}, @HELPER@->ultraWideSize(Landroid/util/Size;)Landroid/util/Size;
+
+    move-result-object v0
+
+    if-eqz v0, :end
+
+    @CAMERA_ID_LOAD@
+
+    invoke-static {v0, v1}, Landroid/util/Pair;->create(Ljava/lang/Object;Ljava/lang/Object;)Landroid/util/Pair;
+
+    move-result-object v0
+
+    iput-object v0, p0, @CONNECTION@->@SECOND_FIELD@:Landroid/util/Pair;
+
+    :end
+    return-void
+.end method
+
+# The second picture size of camera-feature.xml with the aspect ratio of the given size (within 2 %).
+.method private static ultraWideSize(Landroid/util/Size;)Landroid/util/Size;
+    .locals 6
+
+    const-string v0, "4BY3 16BY9 1BY1 FULL_RATIO"
+
+    const-string v1, " "
+
+    invoke-virtual {v0, v1}, Ljava/lang/String;->split(Ljava/lang/String;)[Ljava/lang/String;
+
+    move-result-object v0
+
+    const/4 v1, 0x0
+
+    :next
+    array-length v2, v0
+
+    if-ge v1, v2, :none
+
+    aget-object v2, v0, v1
+
+    add-int/lit8 v1, v1, 0x1
+
+    const-string v3, "BACK_CAMERA_SECOND_PICTURE_RESOLUTION_"
+
+    invoke-virtual {v3, v2}, Ljava/lang/String;->concat(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v2}, @FEATURE_READ@
+
+    move-result-object v2
+
+    if-eqz v2, :next
+
+    invoke-virtual {v2}, Ljava/lang/String;->isEmpty()Z
+
+    move-result v3
+
+    if-nez v3, :next
+
+    invoke-static {v2}, Landroid/util/Size;->parseSize(Ljava/lang/String;)Landroid/util/Size;
+
+    move-result-object v2
+
+    # a = w1 * h2, b = w2 * h1; same shape if |a - b| * 50 <= a
+    invoke-virtual {p0}, Landroid/util/Size;->getWidth()I
+
+    move-result v3
+
+    invoke-virtual {v2}, Landroid/util/Size;->getHeight()I
+
+    move-result v4
+
+    mul-int/2addr v3, v4
+
+    invoke-virtual {v2}, Landroid/util/Size;->getWidth()I
+
+    move-result v4
+
+    invoke-virtual {p0}, Landroid/util/Size;->getHeight()I
+
+    move-result v5
+
+    mul-int/2addr v4, v5
+
+    sub-int v4, v3, v4
+
+    invoke-static {v4}, Ljava/lang/Math;->abs(I)I
+
+    move-result v4
+
+    mul-int/lit8 v4, v4, 0x32
+
+    if-gt v4, v3, :next
+
+    return-object v2
+
+    :none
+    const/4 v0, 0x0
+
+    return-object v0
+.end method
+
+
+# textDetectionInfo of a capture result; without it, 1 for a text (2) or document (39) scene and else 0.
+.method public static textDetection(Landroid/hardware/camera2/CaptureResult;Landroid/hardware/camera2/CaptureResult$Key;)Ljava/lang/Object;
+    .locals 4
+
+    invoke-static {p0, p1}, Lcom/samsung/android/camera/core2/local/vendorkey/SemCaptureResult;->@RESULT_GET@
+
+    move-result-object v0
+
+    if-nez v0, :end
+
+    const/4 v3, 0x0
+
+    sget-object v1, Lcom/samsung/android/camera/core2/local/vendorkey/SemCaptureResult;->@SCENE_KEY@:Landroid/hardware/camera2/CaptureResult$Key;
+
+    invoke-static {p0, v1}, Lcom/samsung/android/camera/core2/local/vendorkey/SemCaptureResult;->@RESULT_GET@
+
+    move-result-object v1
+
+    instance-of v2, v1, [J
+
+    if-eqz v2, :box
+
+    check-cast v1, [J
+
+    array-length v2, v1
+
+    const/4 v0, 0x2
+
+    if-lt v2, v0, :box
+
+    const/4 v2, 0x1
+
+    aget-wide v0, v1, v2
+
+    long-to-int v0, v0
+
+    const/4 v1, 0x2
+
+    if-eq v0, v1, :text
+
+    const/16 v1, 0x27
+
+    if-ne v0, v1, :box
+
+    :text
+    const/4 v3, 0x1
+
+    :box
+    invoke-static {v3}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v0
+
+    :end
+    return-object v0
+.end method
+
+
+# Converts the resolution numbers that version 16 stored. Runs once; the marker keeps later starts cheap.
+.method public static migrateSettings(Landroid/content/Context;)V
+    .locals 8
+
+    :try_start
+    invoke-static {p0}, Landroid/preference/PreferenceManager;->getDefaultSharedPreferences(Landroid/content/Context;)Landroid/content/SharedPreferences;
+
+    move-result-object v0
+
+    const-string v1, "raito_resolution_numbers"
+
+    invoke-interface {v0, v1}, Landroid/content/SharedPreferences;->contains(Ljava/lang/String;)Z
+
+    move-result v2
+
+    if-nez v2, :end
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v2
+
+    const-string v3, "17"
+
+    invoke-interface {v2, v1, v3}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->getAll()Ljava/util/Map;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Ljava/util/Map;->entrySet()Ljava/util/Set;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Ljava/util/Set;->iterator()Ljava/util/Iterator;
+
+    move-result-object v0
+
+    :next
+    invoke-interface {v0}, Ljava/util/Iterator;->hasNext()Z
+
+    move-result v1
+
+    if-eqz v1, :save
+
+    invoke-interface {v0}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+
+    move-result-object v1
+
+    check-cast v1, Ljava/util/Map$Entry;
+
+    invoke-interface {v1}, Ljava/util/Map$Entry;->getKey()Ljava/lang/Object;
+
+    move-result-object v3
+
+    check-cast v3, Ljava/lang/String;
+
+    # back_camera_resolution, front_camcorder_pro_resolution, camcorder_dual_recording_resolution, ...
+    const-string v4, "(back|front)_cam(era|corder)_(\\w+_)?resolution|camcorder_dual_recording_resolution"
+
+    invoke-virtual {v3, v4}, Ljava/lang/String;->matches(Ljava/lang/String;)Z
+
+    move-result v4
+
+    if-eqz v4, :next
+
+    invoke-interface {v1}, Ljava/util/Map$Entry;->getValue()Ljava/lang/Object;
+
+    move-result-object v1
+
+    instance-of v4, v1, Ljava/lang/String;
+
+    if-eqz v4, :next
+
+    # look ";<old>=" up in ";112=102;113=104;...;"
+    new-instance v4, Ljava/lang/StringBuilder;
+
+    const-string v5, ";"
+
+    invoke-direct {v4, v5}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v4, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    const-string v5, "="
+
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v4
+
+    const-string v5, "@OLD_IDS@"
+
+    invoke-virtual {v5, v4}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+
+    move-result v6
+
+    if-ltz v6, :next
+
+    invoke-virtual {v4}, Ljava/lang/String;->length()I
+
+    move-result v4
+
+    add-int/2addr v6, v4
+
+    const/16 v7, 0x3b
+
+    invoke-virtual {v5, v7, v6}, Ljava/lang/String;->indexOf(II)I
+
+    move-result v7
+
+    invoke-virtual {v5, v6, v7}, Ljava/lang/String;->substring(II)Ljava/lang/String;
+
+    move-result-object v5
+
+    invoke-interface {v2, v3, v5}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string v4, "DeviceCompat"
+
+    new-instance v6, Ljava/lang/StringBuilder;
+
+    const-string v7, "stored resolution number converted: "
+
+    invoke-direct {v6, v7}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v6, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v7, " "
+
+    invoke-virtual {v6, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v6, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    const-string v7, " -> "
+
+    invoke-virtual {v6, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v6, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v6}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v5
+
+    invoke-static {v4, v5}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    goto/16 :next
+
+    :save
+    invoke-interface {v2}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    :try_end
+    .catch Ljava/lang/RuntimeException; {:try_start .. :try_end} :failed
+
+    :end
+    return-void
+
+    :failed
+    move-exception v0
+
+    const-string v1, "DeviceCompat"
+
+    const-string v2, "cannot convert the stored resolution numbers"
+
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    return-void
+.end method
+
+
+# NMediaBuffer.getTypedData() and isValid() of One UI 9.5; One UI 9.0 has getData() only.
+.method public static typedData(Lcom/samsung/android/motionphoto/core/NMediaBuffer;Ljava/lang/Class;)Ljava/lang/Object;
+    .locals 2
+
+    invoke-virtual {p0}, Lcom/samsung/android/motionphoto/core/NMediaBuffer;->getData()Ljava/lang/Object;
+
+    move-result-object v0
+
+    invoke-virtual {p1, v0}, Ljava/lang/Class;->isInstance(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :other
+
+    return-object v0
+
+    # callers catch this and copy the data instead
+    :other
+    new-instance v0, Ljava/lang/UnsupportedOperationException;
+
+    invoke-virtual {p1}, Ljava/lang/Class;->getName()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-direct {v0, v1}, Ljava/lang/UnsupportedOperationException;-><init>(Ljava/lang/String;)V
+
+    throw v0
+.end method
+
+.method public static isValid(Lcom/samsung/android/motionphoto/core/NMediaBuffer;)Z
+    .locals 1
+
+    invoke-virtual {p0}, Lcom/samsung/android/motionphoto/core/NMediaBuffer;->getData()Ljava/lang/Object;
+
+    move-result-object v0
+
+    if-eqz v0, :no
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :no
+    const/4 v0, 0x0
+
+    return v0
+.end method
+
+# Directory for the originals of pictures with a filter: /data/sec/<user>/photoeditor of One UI 9.5 becomes
+# /data/sec/photoeditor/<user>, the only place the Gallery of this ROM reverts from. Anything else stays.
+.method public static photoEditorDirectory(Ljava/lang/String;)Ljava/lang/String;
+    .locals 2
+
+    const-string v0, "^/data/sec/(\\d+)/photoeditor$"
+
+    const-string v1, "/data/sec/photoeditor/$1"
+
+    invoke-virtual {p0, v0, v1}, Ljava/lang/String;->replaceFirst(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+# Model name for the EXIF data the app writes itself, the same one the HAL writes (ro.boot.em.model, see
+# customize.sh) and UN1CA's SamsungPropsHooks gave the camera: ro.boot.em.model, else ro.product.odm.model.
+.method public static model()Ljava/lang/String;
+    .locals 2
+
+    const-string v0, "ro.product.odm.model"
+
+    invoke-static {v0}, Landroid/os/SemSystemProperties;->get(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v0, "ro.boot.em.model"
+
+    invoke-static {v0, v1}, Landroid/os/SemSystemProperties;->get(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0}, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-eqz v1, :have
+
+    sget-object v0, Landroid/os/Build;->MODEL:Ljava/lang/String;
+
+    :have
+    return-object v0
+.end method

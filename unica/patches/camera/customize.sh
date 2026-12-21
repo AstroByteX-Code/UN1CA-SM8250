@@ -1,3 +1,8 @@
+# The r8q camera stack is assembled by its target-specific module.
+if [[ "$TARGET_CODENAME" == "r8q" ]]; then
+    return 0
+fi
+
 # [
 _LOG() { if $DEBUG; then LOGW "$1"; else ABORT "$1"; fi }
 
