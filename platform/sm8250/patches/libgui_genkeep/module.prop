@@ -1,0 +1,5 @@
+id=libgui_genkeep
+name=libgui_genkeep fixed
+version=1
+author=Code_by_Mian
+description=Android 17 Surface::disconnect() clears the client-side generation number while the BufferQueue keeps it. MediaCodec::connectToSurface() sets the generation, then disconnects and reconnects with a buffer-release listener, so the Surface ends up stamping 0 on attached buffers. Codec2 never hits this, but SM8250 only has OMX/ACodec decoders: ACodec::handleSetSurface() moves its buffers with Surface::attachBuffer(), which fails with "generation number mismatch [buffer 0]", so MediaCodec.setOutputSurface() throws (X/ExoPlayer playback error) and the new surface stays connected ("already connected" for the next codec). Do not clear the generation on disconnect.
