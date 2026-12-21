@@ -61,6 +61,14 @@ _BZK1_B1_NEW="1f95017161030054800240f91f7b0694000440f9e82300"
 _BZK1_B2_OLD="010040f91f9501714901899a1f9901718b0301cb6b010c8b6a1dcb936bfcffd06b350e917501899a5f0900f1a2230054ec740694e40300aae1fcfff0217c099102fdffd042bc3991a0008052e30315aa05088052b3740694"
 _BZK1_B2_NEW="107b0694e0630091e1230091137b0694e00740f9600000b4e123009115750694690e40f9369940f9c80240f9085140f9e00316aaa1435fb8e2630091e31340b9a4835cf8851e40b900013fd6d1ffff171f2003d51f2003d5"
 
+if [ "$(stat -c %s "$_SF64")" = "2681264" ] &&
+        [ "$( { grep -o "$_BZK1_B2_NEW" <<< "$_HEX" || true; } | wc -l)" = "1" ] &&
+        [ "$( { grep -o "$_BZK1_B1_NEW" <<< "$_HEX" || true; } | wc -l)" = "1" ] &&
+        [[ "$_HEX" != *"$_A_OLD"* ]]; then
+    LOG "- lib64/libstagefright.so already carries the I-08 marshalling patch (S911B INS build)"
+    unset _SF64 _A_OLD _A_NEW _B1_OLD _B1_NEW _B2_OLD _B2_NEW _HEX _S928N_B1_OLD _S928N_B1_NEW _S928N_B2_OLD _S928N_B2_NEW _FZK2_B1_OLD _FZK2_B1_NEW _FZK2_B2_OLD _FZK2_B2_NEW _BZK1_B1_OLD _BZK1_B1_NEW _BZK1_B2_OLD _BZK1_B2_NEW
+    return 0
+fi
 if [ "$( { grep -o "$_S928N_B2_NEW" <<< "$_HEX" || true; } | wc -l)" = "1" ] &&
         [ "$( { grep -o "$_S928N_B1_NEW" <<< "$_HEX" || true; } | wc -l)" = "1" ] &&
         [[ "$_HEX" != *"$_A_OLD"* ]]; then
@@ -82,6 +90,15 @@ if [ "$( { grep -o "$_BZK1_B2_NEW" <<< "$_HEX" || true; } | wc -l)" = "1" ] &&
     unset _SF64 _A_OLD _A_NEW _B1_OLD _B1_NEW _B2_OLD _B2_NEW _HEX _S928N_B1_OLD _S928N_B1_NEW _S928N_B2_OLD _S928N_B2_NEW _FZK2_B1_OLD _FZK2_B1_NEW _FZK2_B2_OLD _FZK2_B2_NEW _BZK1_B1_OLD _BZK1_B1_NEW _BZK1_B2_OLD _BZK1_B2_NEW
     return 0
 fi
+
+# S911B INS: derived at onInputBufferFilled @0xcb788..0xcb7f8. Its text and
+# the required PLT entries are 0x1000 below the S928B BZK1 donor, so the
+# replacement control-flow and PLT-call encodings are identical.
+_S911B_B1_OLD="800240f90c1a905249fdfff0295d2291aafcfff04a610e"
+_S911B_B1_NEW="1f95017161030054800240f91f7b0694000440f9e82300"
+_S911B_B2_OLD="010040f91f9501714901899a1f9901718b0301cb6b010c8b6a1dcb936bfcfff06b350e917501899a5f0900f1a2230054ec740694e40300aa01fdff90217c099102fdfff042bc3991a0008052e30315aa05088052b3740694"
+_S911B_B2_NEW="107b0694e0630091e1230091137b0694e00740f9600000b4e123009115750694690e40f9369940f9c80240f9085140f9e00316aaa1435fb8e2630091e31340b9a4835cf8851e40b900013fd6d1ffff171f2003d51f2003d5"
+
 _DONOR_TAG="T970 build"
 if [ "$( { grep -o "$_B1_OLD" <<< "$_HEX" || true; } | wc -l)" = "0" ]; then
     if [ "$( { grep -o "$_S928N_B1_OLD" <<< "$_HEX" || true; } | wc -l)" = "1" ]; then
@@ -93,9 +110,12 @@ if [ "$( { grep -o "$_B1_OLD" <<< "$_HEX" || true; } | wc -l)" = "0" ]; then
     elif [ "$( { grep -o "$_BZK1_B1_OLD" <<< "$_HEX" || true; } | wc -l)" = "1" ]; then
         _B1_OLD="$_BZK1_B1_OLD"; _B1_NEW="$_BZK1_B1_NEW"; _B2_OLD="$_BZK1_B2_OLD"; _B2_NEW="$_BZK1_B2_NEW"
         _DONOR_TAG="S948N BZK1 / S928BXXS6EZK1 build"
+    elif [ "$( { grep -o "$_S911B_B1_OLD" <<< "$_HEX" || true; } | wc -l)" = "1" ]; then
+        _B1_OLD="$_S911B_B1_OLD"; _B1_NEW="$_S911B_B1_NEW"; _B2_OLD="$_S911B_B2_OLD"; _B2_NEW="$_S911B_B2_NEW"
+        _DONOR_TAG="S911B INS build"
     fi
 fi
-unset _S928N_B1_OLD _S928N_B1_NEW _S928N_B2_OLD _S928N_B2_NEW _FZK2_B1_OLD _FZK2_B1_NEW _FZK2_B2_OLD _FZK2_B2_NEW _BZK1_B1_OLD _BZK1_B1_NEW _BZK1_B2_OLD _BZK1_B2_NEW
+unset _S928N_B1_OLD _S928N_B1_NEW _S928N_B2_OLD _S928N_B2_NEW _FZK2_B1_OLD _FZK2_B1_NEW _FZK2_B2_OLD _FZK2_B2_NEW _BZK1_B1_OLD _BZK1_B1_NEW _BZK1_B2_OLD _BZK1_B2_NEW _S911B_B1_OLD _S911B_B1_NEW _S911B_B2_OLD _S911B_B2_NEW
 
 _old=""
 for _p in A B1 B2; do
