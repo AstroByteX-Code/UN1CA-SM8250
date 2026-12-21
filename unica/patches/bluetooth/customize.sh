@@ -170,6 +170,13 @@ fi
 DECODE_APEX "$WORK_DIR/system/system/apex/com.android.bt.apex"
 EXTRACT_PAYLOAD
 
+# The S23 Bluetooth APEX is reused as-is; its feature flags are not adapted.
+BT_SKIP_FEATURES=false
+if [[ "$SOURCE_FIRMWARE" == SM-S91* ]]; then
+    LOG "- Skipping Bluetooth feature flag patches for Galaxy S23 APEX"
+    BT_SKIP_FEATURES=true
+fi
+
 # The Bluetooth app directory includes the platform build ID and changes
 # between firmware releases (for example BP2A... and BP4A...).  Resolve it
 # from the extracted APEX instead of pinning a particular donor build.
@@ -182,7 +189,9 @@ BT_APK_REL="${BT_APK#$TMP_DIR/unknown/apex_payload/}"
 BT_APK_WORK_PATH="system/$BT_APK_REL"
 
 # SEC_PRODUCT_FEATURE_BLUETOOTH_SUPPORT_A2DPSINK_PROFILE
-if $SOURCE_BLUETOOTH_SUPPORT_A2DPSINK_PROFILE; then
+if $BT_SKIP_FEATURES; then
+    :
+elif $SOURCE_BLUETOOTH_SUPPORT_A2DPSINK_PROFILE; then
     if ! $TARGET_BLUETOOTH_SUPPORT_A2DPSINK_PROFILE; then
         DECODE_APK_IN_APEX "$BT_APK"
         LOG "- Applying \"Disable SUPPORT_A2DPSINK_PROFILE support\" to apex_payload/$BT_APK_REL"
@@ -203,7 +212,9 @@ else
 fi
 
 # SEC_PRODUCT_FEATURE_BLUETOOTH_SUPPORT_A2DP_SBM
-if ! $SOURCE_BLUETOOTH_SUPPORT_A2DP_SBM; then
+if $BT_SKIP_FEATURES; then
+    :
+elif ! $SOURCE_BLUETOOTH_SUPPORT_A2DP_SBM; then
     if $TARGET_BLUETOOTH_SUPPORT_A2DP_SBM; then
         SBM_PATCH="$MODPATH/sbm/Bluetooth.apk/0001-Enable-SUPPORT_A2DP_SBM-support.patch"
         if [[ "$BT_APK_REL" == app/Bluetooth@BP4A.*/* ]]; then
@@ -224,7 +235,9 @@ else
 fi
 
 # SEC_PRODUCT_FEATURE_BLUETOOTH_SUPPORT_HEAD_SAR_BACKOFF
-if ! $SOURCE_BLUETOOTH_SUPPORT_HEAD_SAR_BACKOFF; then
+if $BT_SKIP_FEATURES; then
+    :
+elif ! $SOURCE_BLUETOOTH_SUPPORT_HEAD_SAR_BACKOFF; then
     if $TARGET_BLUETOOTH_SUPPORT_HEAD_SAR_BACKOFF; then
         DECODE_APK_IN_APEX "$BT_APK"
         LOG "- Applying \"Enable SUPPORT_HEAD_SAR_BACKOFF support\" to apex_payload/$BT_APK_REL"
@@ -240,7 +253,9 @@ else
 fi
 
 # SEC_PRODUCT_FEATURE_BLUETOOTH_SUPPORT_XLNA_CONTROL
-if $SOURCE_BLUETOOTH_SUPPORT_XLNA_CONTROL; then
+if $BT_SKIP_FEATURES; then
+    :
+elif $SOURCE_BLUETOOTH_SUPPORT_XLNA_CONTROL; then
     if ! $TARGET_BLUETOOTH_SUPPORT_XLNA_CONTROL; then
         DECODE_APK_IN_APEX "$BT_APK"
         LOG "- Applying \"Disable SUPPORT_XLNA_CONTROL support\" to apex_payload/$BT_APK_REL"
@@ -261,7 +276,17 @@ fi
 # Disable VaultKeeper support
 # Before: [tbnz w8, #0, #0xXXXXXX]
 # After: [b #0xXXXXXX]
-if xxd -p -c 0 "$TMP_DIR/unknown/apex_payload/lib64/libbluetooth_jni.so" | grep -q "2897773948050037"; then
+if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge 37 ] &&
+        xxd -p -c 0 "$TMP_DIR/unknown/apex_payload/lib64/libbluetooth_jni.so" | grep -q "8856523948050037"; then
+    LOG "- Patching \"8856523948050037\" to \"885652392a000014\" in apex_payload/lib64/libbluetooth_jni.so"
+    HEX_PATCH "$TMP_DIR/unknown/apex_payload/lib64/libbluetooth_jni.so" \
+        "8856523948050037" "885652392a000014" > /dev/null
+elif [ "$SOURCE_PLATFORM_SDK_VERSION" -lt 37 ] &&
+        xxd -p -c 0 "$TMP_DIR/unknown/apex_payload/lib64/libbluetooth_jni.so" | grep -q "28f7773948050037"; then
+    LOG "- Patching \"28f7773948050037\" to \"28f777392a000014\" in apex_payload/lib64/libbluetooth_jni.so"
+    HEX_PATCH "$TMP_DIR/unknown/apex_payload/lib64/libbluetooth_jni.so" \
+        "28f7773948050037" "28f777392a000014" > /dev/null
+elif xxd -p -c 0 "$TMP_DIR/unknown/apex_payload/lib64/libbluetooth_jni.so" | grep -q "2897773948050037"; then
     LOG "- Patching \"2897773948050037\" to \"289777392a000014\" in apex_payload/lib64/libbluetooth_jni.so"
     HEX_PATCH "$TMP_DIR/unknown/apex_payload/lib64/libbluetooth_jni.so" \
         "2897773948050037" "289777392a000014" > /dev/null
@@ -302,7 +327,7 @@ SIGN_APEX "$WORK_DIR/system/system/apex/com.android.bt.apex"
 
 rm -rf "$TMP_DIR"
 
-unset SOURCE_FIRMWARE_PATH BT_APK BT_APK_REL BT_APK_WORK_PATH VK_FROM VK_TO
+unset SOURCE_FIRMWARE_PATH BT_SKIP_FEATURES BT_APK BT_APK_REL BT_APK_WORK_PATH VK_FROM VK_TO
 unset -f BUILD_APK_IN_APEX BUILD_APEX BUILD_PAYLOAD \
     DECODE_APEX DECODE_APK_IN_APEX EXTRACT_PAYLOAD \
     LOG_MISSING_PATCHES SIGN_APEX SIGN_PAYLOAD
