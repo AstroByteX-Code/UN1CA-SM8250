@@ -142,21 +142,51 @@ fi
 # SEC_PRODUCT_FEATURE_AUDIO_SUPPORT_VIRTUAL_VIBRATION_SOUND
 if $SOURCE_AUDIO_SUPPORT_VIRTUAL_VIBRATION_SOUND; then
     if ! $TARGET_AUDIO_SUPPORT_VIRTUAL_VIBRATION_SOUND; then
-        APPLY_PATCH "system" "system/framework/framework.jar" \
-            "$MODPATH/audio/virtual_vib/framework.jar/0001-Disable-virtual-vibration-support.patch"
-        APPLY_PATCH "system" "system/framework/services.jar" \
-            "$MODPATH/audio/virtual_vib/services.jar/0001-Disable-virtual-vibration-support.patch"
-        SMALI_PATCH "system" "system/framework/services.jar" \
-            "smali/com/android/server/audio/BtHelper\$\$ExternalSyntheticLambda0.smali" "remove"
-        EVAL "sed -i \"/.source/q\" \"$APKTOOL_DIR/system/framework/services.jar/smali_classes2/com/android/server/vibrator/VibratorManagerInternal.smali\""
-        SMALI_PATCH "system" "system/framework/services.jar" \
-            "smali_classes2/com/android/server/vibrator/VibratorManagerService\$SamsungBroadcastReceiver\$\$ExternalSyntheticLambda1.smali" "remove"
-        SMALI_PATCH "system" "system/framework/services.jar" \
-            "smali_classes2/com/android/server/vibrator/VirtualVibSoundHelper.smali" "remove"
-        APPLY_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" \
-            "$MODPATH/audio/virtual_vib/SecSettings.apk/0001-Disable-virtual-vibration-support.patch"
-        APPLY_PATCH "system" "system/priv-app/SettingsProvider/SettingsProvider.apk" \
-            "$MODPATH/audio/virtual_vib/SettingsProvider.apk/0001-Disable-virtual-vibration-support.patch"
+        if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge "37" ]; then
+            # One UI 9/Android 17 moved and renamed these Samsung add-ons.
+            # The old Android 16 services.jar patch is not applicable. The
+            # framework Rune flags and Settings UI are already the native
+            # One UI 9 structures, so disable them directly.
+            if grep -q "SEC_AUDIO_SUPPORT_VIRTUAL_VIBRATION_SOUND:Z = true" \
+                    "$APKTOOL_DIR/system/framework/framework.jar/smali_classes6/com/samsung/android/audio/Rune.smali"; then
+                SMALI_PATCH "system" "system/framework/framework.jar" \
+                    "smali_classes6/com/samsung/android/audio/Rune.smali" "replaceall" \
+                    "SEC_AUDIO_SUPPORT_VIRTUAL_VIBRATION_SOUND:Z = true" \
+                    "SEC_AUDIO_SUPPORT_VIRTUAL_VIBRATION_SOUND:Z = false"
+            fi
+            if grep -q "SUPPORT_VIRTUAL_VIBRATION_SOUND:Z = true" \
+                    "$APKTOOL_DIR/system/framework/framework.jar/smali_classes6/com/samsung/android/vibrator/VibRune.smali"; then
+                SMALI_PATCH "system" "system/framework/framework.jar" \
+                    "smali_classes6/com/samsung/android/vibrator/VibRune.smali" "replaceall" \
+                    "SUPPORT_VIRTUAL_VIBRATION_SOUND:Z = true" \
+                    "SUPPORT_VIRTUAL_VIBRATION_SOUND:Z = false"
+            fi
+
+            if [ -f "$WORK_DIR/system/system/priv-app/SecSettings/SecSettings.apk" ]; then
+                DECODE_APK "system" "system/priv-app/SecSettings/SecSettings.apk"
+                SECSETTINGS_VIB_XML="$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk/res/xml/as_vibration_intensity_settings.xml"
+                if [ -f "$SECSETTINGS_VIB_XML" ]; then
+                    EVAL "sed -i '/VirtualVibrationSoundPreferenceController/d' \"$SECSETTINGS_VIB_XML\"" || ABORT
+                fi
+                unset SECSETTINGS_VIB_XML
+            fi
+        else
+            APPLY_PATCH "system" "system/framework/framework.jar" \
+                "$MODPATH/audio/virtual_vib/framework.jar/0001-Disable-virtual-vibration-support.patch"
+            APPLY_PATCH "system" "system/framework/services.jar" \
+                "$MODPATH/audio/virtual_vib/services.jar/0001-Disable-virtual-vibration-support.patch"
+            SMALI_PATCH "system" "system/framework/services.jar" \
+                "smali/com/android/server/audio/BtHelper\$\$ExternalSyntheticLambda0.smali" "remove"
+            EVAL "sed -i \"/.source/q\" \"$APKTOOL_DIR/system/framework/services.jar/smali_classes2/com/android/server/vibrator/VibratorManagerInternal.smali\""
+            SMALI_PATCH "system" "system/framework/services.jar" \
+                "smali_classes2/com/android/server/vibrator/VibratorManagerService\$SamsungBroadcastReceiver\$\$ExternalSyntheticLambda1.smali" "remove"
+            SMALI_PATCH "system" "system/framework/services.jar" \
+                "smali_classes2/com/android/server/vibrator/VirtualVibSoundHelper.smali" "remove"
+            APPLY_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" \
+                "$MODPATH/audio/virtual_vib/SecSettings.apk/0001-Disable-virtual-vibration-support.patch"
+            APPLY_PATCH "system" "system/priv-app/SettingsProvider/SettingsProvider.apk" \
+                "$MODPATH/audio/virtual_vib/SettingsProvider.apk/0001-Disable-virtual-vibration-support.patch"
+        fi
     fi
 else
     if $TARGET_AUDIO_SUPPORT_VIRTUAL_VIBRATION_SOUND; then
@@ -414,7 +444,20 @@ if [[ "$SOURCE_FINGERPRINT_CONFIG_SENSOR" != "$TARGET_FINGERPRINT_CONFIG_SENSOR"
             if [[ "$(GET_FINGERPRINT_SENSOR_TYPE "$TARGET_FINGERPRINT_CONFIG_SENSOR")" == "optical" ]]; then
                 SOURCE_FINGERPRINT_CONFIG_SENSOR="google_touch_display_optical,settings=3"
 
-                if [[ "$TARGET_OS_SINGLE_SYSTEM_IMAGE" == "qssi" ]]; then
+                if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge "37" ]; then
+                    # One UI 9 keeps the source graphics stack. The vendor HWC
+                    # recognizes the optical-FOD fingerprint mask only on the
+                    # usage bit used by r9q. Patch libui and attach the flag layer.
+                    HEX_PATCH "$WORK_DIR/system/system/lib64/libui.so" "e8ffdff289ffdff2" "68ffdff209ffdff2"
+                    BIOMETRIC_HBM_CLASS="$APKTOOL_DIR/system/priv-app/BiometricSetting/BiometricSetting.apk/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsFodFlagLayer.smali"
+                    if [ -f "$BIOMETRIC_HBM_CLASS" ]; then
+                        LOG "- Optical-FOD HBM flag layer is already applied"
+                    else
+                        APPLY_PATCH "system" "system/priv-app/BiometricSetting/BiometricSetting.apk" \
+                            "$MODPATH/fingerprint/optical_fod/BiometricSetting.apk/0002-Attach-FP-flag-layer-for-optical-FOD-HBM.patch"
+                    fi
+                    unset BIOMETRIC_HBM_CLASS
+                elif [[ "$TARGET_OS_SINGLE_SYSTEM_IMAGE" == "qssi" ]]; then
                     ADD_TO_WORK_DIR "r9qxxx" "system" "system/bin/surfaceflinger" 0 2000 755 "u:object_r:surfaceflinger_exec:s0"
                     # Ensure IQtiComposer support (pre-API 36)
                     # Check unica/patches/legacy/customize.sh for more info.
@@ -438,12 +481,27 @@ if [[ "$SOURCE_FINGERPRINT_CONFIG_SENSOR" != "$TARGET_FINGERPRINT_CONFIG_SENSOR"
                     ABORT "Unknown SSI: $TARGET_OS_SINGLE_SYSTEM_IMAGE"
                 fi
 
-                ADD_TO_WORK_DIR "r9qxxx" "system" "system/priv-app/BiometricSetting/BiometricSetting.apk" 0 0 644 "u:object_r:system_file:s0"
+                if [ "$SOURCE_PLATFORM_SDK_VERSION" -lt "37" ]; then
+                    ADD_TO_WORK_DIR "r9qxxx" "system" "system/priv-app/BiometricSetting/BiometricSetting.apk" 0 0 644 "u:object_r:system_file:s0"
+                fi
 
-                APPLY_PATCH "system" "system/framework/framework.jar" \
-                    "$MODPATH/fingerprint/optical_fod/framework.jar/0001-Add-optical-FOD-support.patch"
-                APPLY_PATCH "system" "system/framework/services.jar" \
-                    "$MODPATH/fingerprint/optical_fod/services.jar/0001-Add-optical-FOD-support.patch"
+                if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge "37" ]; then
+                    SET_FLOATING_FEATURE_CONFIG \
+                        "SEC_FLOATING_FEATURE_BIOAUTH_CONFIG_FINGERPRINT_FEATURES" \
+                        "$TARGET_FINGERPRINT_CONFIG_SENSOR"
+
+                    SEMBIOMETRIC_FEATURE="$APKTOOL_DIR/system/framework/services.jar/smali/com/android/server/biometrics/SemBiometricFeature.smali"
+                    EVAL "sed -i 's/sput-boolean v[0-9]*, Lcom\\/android\\/server\\/biometrics\\/SemBiometricFeature;->FP_FEATURE_SENSOR_IS_ULTRASONIC:Z/sput-boolean v3, Lcom\\/android\\/server\\/biometrics\\/SemBiometricFeature;->FP_FEATURE_SENSOR_IS_ULTRASONIC:Z/' \"$SEMBIOMETRIC_FEATURE\"" || ABORT
+                    EVAL "sed -i 's/sput-boolean v[0-9]*, Lcom\\/android\\/server\\/biometrics\\/SemBiometricFeature;->FP_FEATURE_SENSOR_IS_IN_DISPLAY_TYPE:Z/sput-boolean v2, Lcom\\/android\\/server\\/biometrics\\/SemBiometricFeature;->FP_FEATURE_SENSOR_IS_IN_DISPLAY_TYPE:Z/' \"$SEMBIOMETRIC_FEATURE\"" || ABORT
+                    EVAL "sed -i 's/sput-boolean v[0-9]*, Lcom\\/android\\/server\\/biometrics\\/SemBiometricFeature;->FP_FEATURE_SENSOR_IS_OPTICAL:Z/sput-boolean v2, Lcom\\/android\\/server\\/biometrics\\/SemBiometricFeature;->FP_FEATURE_SENSOR_IS_OPTICAL:Z/' \"$SEMBIOMETRIC_FEATURE\"" || ABORT
+                    EVAL "sed -i 's/sput-boolean v[0-9]*, Lcom\\/android\\/server\\/biometrics\\/SemBiometricFeature;->FP_FEATURE_SENSOR_IS_SIDE:Z/sput-boolean v3, Lcom\\/android\\/server\\/biometrics\\/SemBiometricFeature;->FP_FEATURE_SENSOR_IS_SIDE:Z/' \"$SEMBIOMETRIC_FEATURE\"" || ABORT
+                    unset SEMBIOMETRIC_FEATURE
+                else
+                    APPLY_PATCH "system" "system/framework/framework.jar" \
+                        "$MODPATH/fingerprint/optical_fod/framework.jar/0001-Add-optical-FOD-support.patch"
+                    APPLY_PATCH "system" "system/framework/services.jar" \
+                        "$MODPATH/fingerprint/optical_fod/services.jar/0001-Add-optical-FOD-support.patch"
+                fi
 
                 if $PRESERVE_NATIVE_FINGERPRINT_UI; then
                     # The old app patches were generated from the first
@@ -451,6 +509,8 @@ if [[ "$SOURCE_FINGERPRINT_CONFIG_SENSOR" != "$TARGET_FINGERPRINT_CONFIG_SENSOR"
                     # already consume the optical feature exposed above and
                     # their classes/control flow have since been redesigned.
                     LOG "Using native Android 16 optical fingerprint UI"
+                elif [ "$SOURCE_PLATFORM_SDK_VERSION" -ge "37" ]; then
+                    LOG "Using native Android 17 optical fingerprint UI"
                 else
                     APPLY_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" \
                         "$MODPATH/fingerprint/optical_fod/SecSettings.apk/0001-Add-optical-FOD-support.patch"
@@ -819,12 +879,12 @@ if $SOURCE_LCD_SUPPORT_MDNIE_HW && [[ "$SOURCE_LCD_CONFIG_COLOR_WEAKNESS_SOLUTIO
             APPLY_PATCH "system" "system/framework/framework.jar" \
                 "$MODPATH/mdnie/hw/framework.jar/0002-Disable-A11Y_COLOR_BOOL_SUPPORT_DMC_COLORWEAKNESS.patch"
         fi
-        if $USE_MODERN_MDNIE_SERVICE; then
+        if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge "37" ] || $USE_MODERN_MDNIE_SERVICE; then
             # A11yRune's MDNIE_HW/DMC flags were disabled by the framework
             # patches above.  Recent services.jar builds consume those gates
             # directly; the legacy patch instead rewrites whole methods and
             # synthetic lambda numbering from an older implementation.
-            LOG "Using feature-gated Android 16 mDNIe services implementation"
+            LOG "Using feature-gated Android 17 mDNIe services implementation"
         else
             APPLY_PATCH "system" "system/framework/services.jar" \
                 "$MODPATH/mdnie/hw/services.jar/0001-Disable-HW-mDNIe.patch"
@@ -864,8 +924,7 @@ if [[ "$SOURCE_RIL_FEATURES" != "$TARGET_RIL_FEATURES" ]]; then
             "$SOURCE_RIL_FEATURES" \
             "${TARGET_RIL_FEATURES//none/}"
         SMALI_PATCH "system" "system/framework/telephony-common.jar" \
-            "smali/com/android/internal/telephony/TelephonyLogger.smali" "replace" \
-            "dump(Ljava/io/FileDescriptor;Ljava/io/PrintWriter;[Ljava/lang/String;)V" \
+            "smali/com/android/internal/telephony/TelephonyLogger.smali" "replaceall" \
             "$SOURCE_RIL_FEATURES" \
             "${TARGET_RIL_FEATURES//none/}"
         # SamsungProductFeatureTag is not present in every TeleService release.
@@ -937,11 +996,24 @@ fi
 if [[ "$SOURCE_WLAN_CONFIG_CPU_CSTATE_DISABLE_THRESHOLD" != "$TARGET_WLAN_CONFIG_CPU_CSTATE_DISABLE_THRESHOLD" ]] || \
         [[ "$SOURCE_WLAN_CONFIG_DATA_ACTIVITY_AFFINITY_BOOSTER_THRESHOLD" != "$TARGET_WLAN_CONFIG_DATA_ACTIVITY_AFFINITY_BOOSTER_THRESHOLD" ]] || \
         [[ "$SOURCE_WLAN_CONFIG_L1SS_DISABLE_THRESHOLD" != "$TARGET_WLAN_CONFIG_L1SS_DISABLE_THRESHOLD" ]]; then
-    if [[ "$SOURCE_WLAN_CONFIG_CPU_CSTATE_DISABLE_THRESHOLD" == "100" ]] && \
+    THRESHOLDS_SPLIT=false
+    if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge "37" ] && \
+            [[ "$SOURCE_WLAN_CONFIG_CPU_CSTATE_DISABLE_THRESHOLD" == "0" ]] && \
             [[ "$SOURCE_WLAN_CONFIG_DATA_ACTIVITY_AFFINITY_BOOSTER_THRESHOLD" == "0" ]] && \
             [[ "$SOURCE_WLAN_CONFIG_L1SS_DISABLE_THRESHOLD" == "0" ]]; then
         APPLY_PATCH "system" "system/framework/semwifi-service.jar" \
+            "$MODPATH/wifi/thresholds/semwifi-service.jar/0002-oneui9-Split-booster-thresholds-constants.patch"
+        THRESHOLDS_SPLIT=true
+    elif [[ "$SOURCE_WLAN_CONFIG_CPU_CSTATE_DISABLE_THRESHOLD" == "100" ]] &&
+            [[ "$SOURCE_WLAN_CONFIG_DATA_ACTIVITY_AFFINITY_BOOSTER_THRESHOLD" == "0" ]] &&
+            [[ "$SOURCE_WLAN_CONFIG_L1SS_DISABLE_THRESHOLD" == "0" ]]; then
+        APPLY_PATCH "system" "system/framework/semwifi-service.jar" \
             "$MODPATH/wifi/thresholds/semwifi-service.jar/0001-Allow-custom-booster-thresholds-values.patch"
+    fi
+
+    if $THRESHOLDS_SPLIT || [[ "$SOURCE_WLAN_CONFIG_CPU_CSTATE_DISABLE_THRESHOLD" == "100" ]] && \
+            [[ "$SOURCE_WLAN_CONFIG_DATA_ACTIVITY_AFFINITY_BOOSTER_THRESHOLD" == "0" ]] && \
+            [[ "$SOURCE_WLAN_CONFIG_L1SS_DISABLE_THRESHOLD" == "0" ]]; then
         SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
             "smali/com/samsung/android/server/wifi/SemFrameworkFacade.smali" "replace" \
             "getBoosterThresholds()[I" \
@@ -1049,7 +1121,7 @@ fi
 if [[ "$SOURCE_WLAN_CONFIG_CONNECTION_PERSONALIZATION" != "$TARGET_WLAN_CONFIG_CONNECTION_PERSONALIZATION" ]] || \
         [[ "$SOURCE_WLAN_CONFIG_DYNAMIC_SWITCH" != "$TARGET_WLAN_CONFIG_DYNAMIC_SWITCH" ]] || \
         [[ "$SOURCE_WLAN_SUPPORT_APE_SERVICE" != "$TARGET_WLAN_SUPPORT_APE_SERVICE" ]]; then
-    if [[ "$SOURCE_WLAN_CONFIG_CONNECTION_PERSONALIZATION" != "0" ]] && $SOURCE_WLAN_SUPPORT_APE_SERVICE; then
+    if [[ "$SOURCE_WLAN_CONFIG_CONNECTION_PERSONALIZATION" =~ ^[12]$ ]] && $SOURCE_WLAN_SUPPORT_APE_SERVICE; then
         if [[ "$SOURCE_WLAN_CONFIG_DYNAMIC_SWITCH" != "0" ]]; then
             SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
                 "smali/com/samsung/android/server/wifi/SemWifiInjector.smali" "replace" \
@@ -1072,9 +1144,17 @@ if [[ "$SOURCE_WLAN_CONFIG_CONNECTION_PERSONALIZATION" != "$TARGET_WLAN_CONFIG_C
             "CONFIG_CONNECTION_PERSONALIZATION" \
             "$TARGET_WLAN_CONFIG_CONNECTION_PERSONALIZATION" | \
             sed "s/CONFIG_CONNECTION_PERSONALIZATION/$SOURCE_WLAN_CONFIG_CONNECTION_PERSONALIZATION/g"
-        BTM_CONTROLLER="$(find "$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk" \
-            -path '*/com/samsung/android/settings/wifi/develop/*/btm/BtmController.smali' \
-            -printf '%P\n' -quit)"
+        BTM_CONTROLLER=""
+        if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge "37" ]; then
+            BTM_CONTROLLER="$(find "$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk" \
+                -path '*/com/samsung/android/settings/wifi/develop/compatibility/btm/BtmController.smali' \
+                -printf '%P\n' -quit)"
+        fi
+        if [[ -z "$BTM_CONTROLLER" ]]; then
+            BTM_CONTROLLER="$(find "$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk" \
+                -path '*/com/samsung/android/settings/wifi/develop/*/btm/BtmController.smali' \
+                -printf '%P\n' -quit)"
+        fi
         if [[ -z "$BTM_CONTROLLER" ]]; then
             ABORT "Failed to locate BtmController.smali in SecSettings.apk"
         fi
@@ -1163,8 +1243,20 @@ fi
 # SEC_PRODUCT_FEATURE_WLAN_SUPPORT_MOBILEAP_11AX
 if $SOURCE_WLAN_SUPPORT_MOBILEAP_11AX; then
     if ! $TARGET_WLAN_SUPPORT_MOBILEAP_11AX; then
+        SEMWIFI_APKTOOL="$APKTOOL_DIR/system/framework/semwifi-service.jar"
+        if awk '
+            /^\.method public static showSecProductFeature\(\)Ljava\/lang\/String;$/ { in_method = 1 }
+            in_method && /^    \.locals 4$/ { found = 1 }
+            in_method && /^\.end method$/ { exit }
+            END { exit !found }
+        ' "$SEMWIFI_APKTOOL/smali/com/samsung/android/server/wifi/ap/SemSoftApConfiguration.smali"; then
+            MOBILEAP_11AX_PATCH="$MODPATH/wifi/80211ax/semwifi-service.jar/0002-Disable-MOBILEAP_11AX-support-modern.patch"
+        else
+            MOBILEAP_11AX_PATCH="$MODPATH/wifi/80211ax/semwifi-service.jar/0001-Disable-MOBILEAP_11AX-support.patch"
+        fi
         APPLY_PATCH "system" "system/framework/semwifi-service.jar" \
-            "$MODPATH/wifi/80211ax/semwifi-service.jar/0001-Disable-MOBILEAP_11AX-support.patch"
+            "$MOBILEAP_11AX_PATCH"
+        unset SEMWIFI_APKTOOL MOBILEAP_11AX_PATCH
     fi
 else
     if $TARGET_WLAN_SUPPORT_MOBILEAP_11AX; then
@@ -1279,6 +1371,54 @@ else
     fi
 fi
 
+# Mask One UI 9 SoftapOverlay capabilities that r8q does not support.
+if [ -f "$WORK_DIR/product/overlay/SoftapOverlay/SoftapOverlay.apk" ]; then
+    DECODE_APK "product" "overlay/SoftapOverlay/SoftapOverlay.apk"
+    SOFTAP_BOOLS="$APKTOOL_DIR/product/overlay/SoftapOverlay/SoftapOverlay.apk/res/values/bools.xml"
+    SOFTAP_OFF()
+    {
+        local b
+        for b in "$@"; do
+            if grep -q "name=\"$b\">true<" "$SOFTAP_BOOLS" 2> /dev/null; then
+                LOG "- Disabling $b in SoftapOverlay"
+                EVAL "sed -i \"s|name=\\\"$b\\\">true<|name=\\\"$b\\\">false<|\" \"$SOFTAP_BOOLS\""
+            fi
+        done
+    }
+    $TARGET_WLAN_SUPPORT_80211AX_6GHZ || SOFTAP_OFF "config_wifi6ghzSupport" "config_wifiLocalOnlyHotspot6ghz"
+    $TARGET_WLAN_SUPPORT_MOBILEAP_6G || SOFTAP_OFF "config_wifiSoftap6ghzSupported"
+    $TARGET_WLAN_SUPPORT_MOBILEAP_DUALAP || SOFTAP_OFF "config_wifiBridgedSoftApSupported" \
+        "config_wifiFrameworkSoftApDisableBridgedModeShutdownIdleInstanceWhenCharging"
+    $TARGET_WLAN_SUPPORT_MOBILEAP_OWE || SOFTAP_OFF "config_wifiSoftapOweSupported"
+    unset SOFTAP_BOOLS
+    unset -f SOFTAP_OFF
+fi
+
+DECODE_APK "system" "system/framework/semwifi-service.jar"
+SEMWIFI_DIR="$APKTOOL_DIR/system/framework/semwifi-service.jar"
+if ! $TARGET_WLAN_SUPPORT_80211AX_6GHZ && \
+        grep -q "isSupported6Ghz()Z" "$SEMWIFI_DIR/smali/com/samsung/android/server/wifi/SemFrameworkFacade.smali" 2> /dev/null; then
+    SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
+        "smali/com/samsung/android/server/wifi/SemFrameworkFacade.smali" "return" \
+        "isSupported6Ghz()Z" \
+        "false"
+fi
+if ! $TARGET_WLAN_SUPPORT_MOBILEAP_DUALAP && \
+        grep -q "SPF_DualAp=true" "$SEMWIFI_DIR/smali/com/samsung/android/server/wifi/ap/SemSoftApConfiguration.smali" 2> /dev/null; then
+    SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
+        "smali/com/samsung/android/server/wifi/ap/SemSoftApConfiguration.smali" "replaceall" \
+        "SPF_DualAp=true" \
+        "SPF_DualAp=false"
+fi
+if ! $TARGET_WLAN_SUPPORT_MOBILEAP_OWE && \
+        grep -q "SPF_OWE=true" "$SEMWIFI_DIR/smali/com/samsung/android/server/wifi/ap/SemSoftApConfiguration.smali" 2> /dev/null; then
+    SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
+        "smali/com/samsung/android/server/wifi/ap/SemSoftApConfiguration.smali" "replaceall" \
+        "SPF_OWE=true" \
+        "SPF_OWE=false"
+fi
+unset SEMWIFI_DIR
+
 # SEC_PRODUCT_FEATURE_WLAN_SUPPORT_MOBILEAP_POWER_SAVEMODE
 if $SOURCE_WLAN_SUPPORT_MOBILEAP_POWER_SAVEMODE; then
     if ! $TARGET_WLAN_SUPPORT_MOBILEAP_POWER_SAVEMODE; then
@@ -1306,14 +1446,33 @@ if $SOURCE_WLAN_SUPPORT_MOBILEAP_PRIORITIZE_TRAFFIC; then
         DELETE_FROM_WORK_DIR "system" "system/app/MhsAiService"
         DELETE_FROM_WORK_DIR "system" "system/etc/xgb_mhs_l1.model"
 
+        SEMWIFI_APKTOOL="$APKTOOL_DIR/system/framework/semwifi-service.jar"
+        if awk '
+            /^\.method public resetHotspotSettings\(\)V$/ { in_method = 1 }
+            in_method && /^    \.locals 6$/ { found = 1 }
+            in_method && /^\.end method$/ { exit }
+            END { exit !found }
+        ' "$SEMWIFI_APKTOOL/smali/com/samsung/android/server/wifi/ap/SemSettingsSoftResetHandler.smali"; then
+            MOBILEAP_PRIORITY_PATCH="$MODPATH/wifi/prioritize_traffic/semwifi-service.jar/0002-Disable-MOBILEAP_PRIORITIZE_TRAFFIC-support-modern.patch"
+        else
+            MOBILEAP_PRIORITY_PATCH="$MODPATH/wifi/prioritize_traffic/semwifi-service.jar/0001-Disable-MOBILEAP_PRIORITIZE_TRAFFIC-support.patch"
+        fi
         APPLY_PATCH "system" "system/framework/semwifi-service.jar" \
-            "$MODPATH/wifi/prioritize_traffic/semwifi-service.jar/0001-Disable-MOBILEAP_PRIORITIZE_TRAFFIC-support.patch"
+            "$MOBILEAP_PRIORITY_PATCH"
+        unset SEMWIFI_APKTOOL MOBILEAP_PRIORITY_PATCH
         SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
             "smali/com/samsung/android/server/wifi/ap/SemSoftApConfiguration.smali" "replaceall" \
             "SPF_Prio_Traffic=true" \
             "SPF_Prio_Traffic=false"
+        SEC_SETTINGS_APKTOOL="$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk"
+        if [ -f "$SEC_SETTINGS_APKTOOL/smali_classes4/com/samsung/android/settings/wifi/mobileap/smartpriority/WifiApSmartPrioritySwitchController.smali" ]; then
+            MOBILEAP_PRIORITY_SETTINGS_PATCH="$MODPATH/wifi/prioritize_traffic/SecSettings.apk/0002-Disable-MOBILEAP_PRIORITIZE_TRAFFIC-support-modern.patch"
+        else
+            MOBILEAP_PRIORITY_SETTINGS_PATCH="$MODPATH/wifi/prioritize_traffic/SecSettings.apk/0001-Disable-MOBILEAP_PRIORITIZE_TRAFFIC-support.patch"
+        fi
         APPLY_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" \
-            "$MODPATH/wifi/prioritize_traffic/SecSettings.apk/0001-Disable-MOBILEAP_PRIORITIZE_TRAFFIC-support.patch"
+            "$MOBILEAP_PRIORITY_SETTINGS_PATCH"
+        unset SEC_SETTINGS_APKTOOL MOBILEAP_PRIORITY_SETTINGS_PATCH
     fi
 else
     if $TARGET_WLAN_SUPPORT_MOBILEAP_PRIORITIZE_TRAFFIC; then
@@ -1419,5 +1578,5 @@ elif $SOURCE_WLAN_SUPPORT_WIFI_TO_CELLULAR && ! $TARGET_WLAN_SUPPORT_WIFI_TO_CEL
         "false"
 fi
 
-unset TARGET_FIRMWARE_PATH TELEPHONY_FEATURES STRONGBOX_WORKER FP_SETTINGS_UTILS BTM_CONTROLLER
+unset TARGET_FIRMWARE_PATH TELEPHONY_FEATURES STRONGBOX_WORKER FP_SETTINGS_UTILS BTM_CONTROLLER THRESHOLDS_SPLIT
 unset -f GET_FINGERPRINT_SENSOR_TYPE LOG_MISSING_PATCHES
